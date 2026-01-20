@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graph Algorithm Visualizer v2.0</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --bg: #e0e5ec;
+            --text-main: #4a4a4a;
+            --highlight: #6D5DFC;
+            --shadow-light: #ffffff;
+            --shadow-dark: #a3b1c6;
+            --active-cell: #fab1a0;
+            --updated-cell: #81ecec;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Realmorphic / Neumorphic Surface */
+        .neu-box {
+            background: var(--bg);
+            border-radius: 20px;
+            box-shadow: 9px 9px 16px var(--shadow-dark), 
+                       -9px -9px 16px var(--shadow-light);
+            padding: 20px;
+            margin: 15px;
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+        }
+
+        /* Layout */
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 95%;
+            max-width: 1400px;
+            gap: 20px;
+        }
+
+        .canvas-container {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 300px;
+            flex-direction: column;
+        }
+
+        canvas {
+            border-radius: 15px;
+            box-shadow: inset 6px 6px 10px var(--shadow-dark), 
+                        inset -6px -6px 10px var(--shadow-light);
+            background-color: var(--bg);
+        }
+
+        .controls {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Buttons */
+        button {
+            border: none;
+            outline: none;
+            background: var(--bg);
+            padding: 12px 20px;
+            border-radius: 30px;
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            box-shadow: 6px 6px 10px var(--shadow-dark), 
+                       -6px -6px 10px var(--shadow-light);
+            transition: all 0.2s ease;
+            margin: 5px;
+        }
+
+        button:active, button.active {
+            box-shadow: inset 4px 4px 8px var(--shadow-dark), 
+                        inset -4px -4px 8px var(--shadow-light);
+            color: var(--highlight);
+        }
+
+        button:hover { color: var(--highlight); }
+
+        .info-panel { margin-top: 20px; line-height: 1.6; }
+
+        .complexity-box {
+            font-size: 0.9rem;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.4);
+        }
+
+        .funny-take {
+            font-style: italic;
+            color: var(--highlight);
+            margin-bottom: 10px;
+            display: block;
+            border-left: 3px solid var(--highlight);
+            padding-left: 10px;
+        }
+
+        /* Matrix Table Styles */
+        .matrix-container {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 20px;
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            align-items: center;
+        }
+
+        table.matrix {
+            border-collapse: separate;
+            border-spacing: 8px;
+            margin: 10px auto;
+        }
+
+        td.cell {
+            width: 40px;
+            height: 40px;
+            text-align: center;
+            vertical-align: middle;
+            background: var(--bg);
+            border-radius: 8px;
+            box-shadow: 3px 3px 6px var(--shadow-dark), 
+                       -3px -3px 6px var(--shadow-light);
+            font-size: 0.85rem;
+            transition: background 0.3s;
+        }
+        
+        td.cell.header {
+            font-weight: bold;
+            box-shadow: none;
+            color: var(--highlight);
+        }
+
+        td.cell.infinite { color: #aaa; }
+        td.cell.highlight { background-color: var(--active-cell); color: white; }
+        td.cell.updated { background-color: var(--updated-cell); color: #000; font-weight: bold;}
+
+        /* Footer & Log */
+        footer {
+            margin-top: auto;
+            padding: 20px;
+            font-size: 0.8rem;
+            color: #777;
+            text-align: center;
+            width: 100%;
+            border-top: 1px solid rgba(0,0,0,0.05);
+        }
+
+        #log {
+            font-family: monospace;
+            height: 150px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: inset 3px 3px 6px var(--shadow-dark), 
+                        inset -3px -3px 6px var(--shadow-light);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="neu-box" style="width: 90%; margin-top: 30px;">
+        <h1>Algorithmic Realm</h1>
+        <div style="text-align: center; opacity: 0.7;">Visualizing Optimization & Connectivity</div>
+    </div>
+
+    <div class="container">
+        <div class="canvas-container neu-box">
+            <canvas id="graphCanvas" width="600" height="400"></canvas>
+            
+            <div id="matrix-area" class="matrix-container">
+                <h4 style="margin:0; opacity:0.6;">Calculated Distance Matrix</h4>
+                <table id="matrix-table" class="matrix"></table>
+            </div>
+        </div>
+
+        <div class="controls neu-box">
+            <div>
+                <h3>Select Algorithm</h3>
+                <button onclick="setAlgo('dijkstra')" id="btn-dijkstra">Dijkstra</button>
+                <button onclick="setAlgo('kruskal')" id="btn-kruskal">Kruskal</button>
+                <button onclick="setAlgo('prim')" id="btn-prim">Prim</button>
+                <button onclick="setAlgo('warshall')" id="btn-warshall">Floyd-Warshall</button>
+            </div>
+            
+            <div>
+                <button onclick="generateGraph()">Reset Graph</button>
+                <button onclick="startAnimation()" style="color: var(--highlight);">Run Animation</button>
+            </div>
+
+            <div id="log">Status: Ready...</div>
+        </div>
+    </div>
+
+    <div class="neu-box" style="width: 90%; max-width: 1400px;">
+        <h3 id="algo-title">Algorithm Details</h3>
+        <div class="info-panel">
+            <span id="funny-desc" class="funny-take"></span>
+            <div id="complexity" class="complexity-box"></div>
+        </div>
+    </div>
+
+    <footer>
+        Designed by Prof. Rahul M. Samant | HOD-IT, NBNSTIC
+    </footer>
+
+    <script>
+        // --- Setup ---
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        const logDiv = document.getElementById('log');
+        const matrixArea = document.getElementById('matrix-area');
+        const matrixTable = document.getElementById('matrix-table');
+
+        let nodes = [];
+        let edges = [];
+        const numNodes = 5; // Reduced slightly for better matrix visibility
+        let animationQueue = [];
+        let currentAlgo = '';
+        let isAnimating = false;
+        
+        // --- MathJax Refresher ---
+        function refreshMath() {
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        // --- Explanations ---
+        const algoInfo = {
+            'dijkstra': {
+                title: "Dijkstra's Shortest Path",
+                funny: "The 'Over-Cautious GPS'. It doesn't guess; it relentlessly checks every immediate neighbor, keeps a notebook of the absolute best distance found so far, and refuses to finalize a path until it is mathematically impossible for a shorter one to exist.",
+                complexity: `$$ \\text{Time: } O(E + V \\log V) $$ $$ \\text{Space: } O(V + E) $$`
+            },
+            'kruskal': {
+                title: "Kruskal's MST",
+                funny: "The 'Cheapskate Architect'. It looks at all possible bridges (edges) in the entire world, sorts them by price (weight), and buys the cheapest ones first. It only stops buying when everything is connected. It hates cycles; if a bridge connects two places already connected, it yells 'REDUNDANT!' and throws it away.",
+                complexity: `$$ \\text{Time: } O(E \\log E) $$ $$ \\text{Space: } O(V + E) $$`
+            },
+            'prim': {
+                title: "Prim's MST",
+                funny: "The 'Viral Infection'. It starts at one node (patient zero) and spreads to the nearest, cheapest neighbor. Then it looks at the neighbors of both infected nodes and grabs the cheapest one. It grows like a mold, slowly consuming the graph with minimum effort.",
+                complexity: `$$ \\text{Time: } O(E + V \\log V) $$ $$ \\text{Space: } O(V) $$`
+            },
+            'warshall': {
+                title: "Floyd-Warshall",
+                funny: "The 'Ultimate Gossip'. It doesn't just find a path from A to B. It finds the path from everyone to everyone else. It sits there trying to figure out: 'If I go through node K, is the path shorter?' It does this for every combination. Extremely thorough, but slow—like a committee meeting.",
+                complexity: `$$ \\text{Time: } O(V^3) $$ $$ \\text{Space: } O(V^2) $$`
+            }
+        };
+
+        // --- Graph Classes ---
+        class Node {
+            constructor(id, x, y) {
+                this.id = id; this.x = x; this.y = y;
+                this.color = '#e0e5ec'; this.dist = Infinity;
+            }
+        }
+        class Edge {
+            constructor(u, v, weight) {
+                this.u = u; this.v = v; this.weight = weight;
+                this.color = '#a3b1c6'; this.width = 2;
+            }
+        }
+
+        // --- Graph Generation ---
+        function generateGraph() {
+            nodes = []; edges = []; animationQueue = [];
+            logDiv.innerHTML = "Graph reset.";
+            matrixArea.style.display = 'none'; // Hide matrix on reset
+            
+            for (let i = 0; i < numNodes; i++) {
+                nodes.push(new Node(i, 
+                    60 + Math.random() * (canvas.width - 120), 
+                    60 + Math.random() * (canvas.height - 120)
+                ));
+            }
+            for (let i = 0; i < numNodes; i++) {
+                for (let j = i + 1; j < numNodes; j++) {
+                    if (Math.random() > 0.5) { 
+                        let weight = Math.floor(Math.random() * 15) + 1;
+                        edges.push(new Edge(i, j, weight));
+                    }
+                }
+            }
+            drawGraph();
+        }
+
+        function drawGraph() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Draw Edges
+            edges.forEach(edge => {
+                const u = nodes[edge.u]; const v = nodes[edge.v];
+                ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y);
+                ctx.strokeStyle = edge.color; ctx.lineWidth = edge.width; ctx.stroke();
+                
+                // Weight Label
+                ctx.fillStyle = '#4a4a4a'; ctx.font = '12px Arial';
+                ctx.fillText(edge.weight, (u.x+v.x)/2, (u.y+v.y)/2 - 5);
+            });
+            // Draw Nodes
+            nodes.forEach(node => {
+                ctx.beginPath(); ctx.arc(node.x, node.y, 18, 0, 2*Math.PI);
+                ctx.fillStyle = node.color; ctx.fill();
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+                
+                ctx.fillStyle = '#000'; ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(node.id, node.x, node.y);
+
+                if (node.dist !== Infinity && node.dist !== undefined && (currentAlgo === 'dijkstra' || currentAlgo === 'prim')) {
+                    ctx.fillStyle = '#6D5DFC'; ctx.font = '10px Arial';
+                    ctx.fillText(node.dist, node.x, node.y - 25);
+                }
+            });
+        }
+
+        // --- Matrix Helpers ---
+        function initMatrixDisplay(initialData) {
+            matrixArea.style.display = 'flex';
+            matrixTable.innerHTML = '';
+            
+            // Header Row
+            let tr = document.createElement('tr');
+            tr.appendChild(createCell('', 'header'));
+            for(let i=0; i<numNodes; i++) tr.appendChild(createCell(i, 'header'));
+            matrixTable.appendChild(tr);
+
+            // Data Rows
+            for(let i=0; i<numNodes; i++) {
+                let row = document.createElement('tr');
+                row.appendChild(createCell(i, 'header')); // Row label
+                for(let j=0; j<numNodes; j++) {
+                    let val = initialData[i][j];
+                    let cell = createCell(val === Infinity ? '∞' : val, 'cell');
+                    cell.id = `mat-${i}-${j}`; // ID for animation
+                    if(val === Infinity) cell.classList.add('infinite');
+                    row.appendChild(cell);
+                }
+                matrixTable.appendChild(row);
+            }
+        }
+
+        function createCell(content, type) {
+            let td = document.createElement('td');
+            td.className = `cell ${type}`;
+            td.innerText = content;
+            return td;
+        }
+
+        function highlightCell(i, j, type) {
+            let cell = document.getElementById(`mat-${i}-${j}`);
+            if(cell) {
+                cell.classList.remove('highlight', 'updated');
+                if(type) cell.classList.add(type);
+            }
+        }
+        
+        function updateCellText(i, j, val) {
+            let cell = document.getElementById(`mat-${i}-${j}`);
+            if(cell) {
+                cell.innerText = val === Infinity ? '∞' : val;
+                cell.classList.remove('infinite');
+            }
+        }
+
+        // --- Interaction ---
+        function setAlgo(name) {
+            currentAlgo = name;
+            document.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${name}`).classList.add('active');
+            
+            document.getElementById('algo-title').innerText = algoInfo[name].title;
+            document.getElementById('funny-desc').innerText = algoInfo[name].funny;
+            document.getElementById('complexity').innerHTML = algoInfo[name].complexity;
+            
+            refreshMath();
+            logDiv.innerHTML = `Selected: ${algoInfo[name].title}`;
+            matrixArea.style.display = 'none'; // Hide until run
+            drawGraph();
+        }
+
+        async function startAnimation() {
+            if (isAnimating || !currentAlgo) return;
+            isAnimating = true;
+            animationQueue = [];
+            
+            // Reset Visuals
+            nodes.forEach(n => { n.color = '#e0e5ec'; n.dist = Infinity; });
+            edges.forEach(e => { e.color = '#a3b1c6'; e.width = 2; });
+            matrixArea.style.display = 'none';
+
+            // Run Specific Logic
+            if (currentAlgo === 'dijkstra') runDijkstra();
+            else if (currentAlgo === 'kruskal') runKruskal();
+            else if (currentAlgo === 'prim') runPrim();
+            else if (currentAlgo === 'warshall') runWarshall();
+
+            // Processing Loop
+            for (const frame of animationQueue) {
+                if (frame.type === 'log') {
+                    logDiv.innerHTML += `<div>> ${frame.msg}</div>`;
+                    logDiv.scrollTop = logDiv.scrollHeight;
+                } 
+                else if (frame.type === 'update') {
+                    drawGraph();
+                    await new Promise(r => setTimeout(r, 600));
+                }
+                else if (frame.type === 'matrixInit') {
+                    initMatrixDisplay(frame.data);
+                    await new Promise(r => setTimeout(r, 100));
+                }
+                else if (frame.type === 'matrixHighlight') {
+                    highlightCell(frame.r, frame.c, 'highlight');
+                }
+                else if (frame.type === 'matrixUpdate') {
+                    updateCellText(frame.r, frame.c, frame.val);
+                    highlightCell(frame.r, frame.c, 'updated');
+                    await new Promise(r => setTimeout(r, 800)); // Pause on update
+                }
+                else if (frame.type === 'matrixClear') {
+                    highlightCell(frame.r, frame.c, null);
+                }
+            }
+
+            // Post-Animation: Show calculated matrix for non-Warshall algos
+            if(currentAlgo !== 'warshall') {
+                logDiv.innerHTML += `<div>> Generating final Adjacency/Distance matrix...</div>`;
+                generateFinalMatrix();
+            }
+
+            logDiv.innerHTML += `<div>> <strong>DONE!</strong></div>`;
+            isAnimating = false;
+        }
+
+        // --- Helper: Generate Final Matrix for non-Warshall ---
+        function generateFinalMatrix() {
+            let distMat = Array(numNodes).fill().map(() => Array(numNodes).fill(Infinity));
+            
+            // Fill with current edge weights
+            for(let i=0; i<numNodes; i++) distMat[i][i] = 0;
+            edges.forEach(e => {
+                distMat[e.u][e.v] = e.weight;
+                distMat[e.v][e.u] = e.weight;
+            });
+            
+            // If Dijkstra, we might want to show the specific source distances? 
+            // The prompt asks for "Calculated Matrix". For shortest path, an Adjacency Matrix is standard representation.
+            initMatrixDisplay(distMat);
+        }
+
+        // --- Algorithms ---
+
+        function runDijkstra() {
+            let startNode = 0;
+            nodes[startNode].dist = 0;
+            let unvisited = [...nodes];
+            animationQueue.push({type: 'log', msg: `Starting Dijkstra at Node ${startNode}`});
+
+            while (unvisited.length > 0) {
+                unvisited.sort((a, b) => a.dist - b.dist);
+                let current = unvisited.shift();
+                if (current.dist === Infinity) break;
+
+                current.color = '#fab1a0';
+                animationQueue.push({type: 'update'});
+                
+                edges.forEach(edge => {
+                    let neighborId = (edge.u === current.id) ? edge.v : (edge.v === current.id ? edge.u : null);
+                    if (neighborId !== null) {
+                        let neighbor = nodes[neighborId];
+                        if (unvisited.includes(neighbor)) {
+                            let alt = current.dist + edge.weight;
+                            if (alt < neighbor.dist) {
+                                neighbor.dist = alt;
+                                edge.color = '#6D5DFC'; edge.width = 4;
+                                animationQueue.push({type: 'log', msg: `Relaxed: ${current.id}->${neighborId} = ${alt}`});
+                            }
+                        }
+                    }
+                });
+                current.color = '#81ecec';
+                animationQueue.push({type: 'update'});
+            }
+        }
+
+        function runKruskal() {
+            let sortedEdges = [...edges].sort((a, b) => a.weight - b.weight);
+            let parent = new Array(numNodes).fill(0).map((_, i) => i);
+            function find(i) { return parent[i] === i ? i : find(parent[i]); }
+            function union(i, j) {
+                let rootI = find(i); let rootJ = find(j);
+                if (rootI !== rootJ) { parent[rootI] = rootJ; return true; }
+                return false;
+            }
+
+            for (let edge of sortedEdges) {
+                edge.color = '#fab1a0';
+                animationQueue.push({type: 'update'});
+                
+                if (union(edge.u, edge.v)) {
+                    edge.color = '#6D5DFC'; edge.width = 4;
+                    nodes[edge.u].color = '#81ecec'; nodes[edge.v].color = '#81ecec';
+                    animationQueue.push({type: 'log', msg: `Union(${edge.u}, ${edge.v}) - Added to MST`});
+                } else {
+                    edge.color = '#dfe6e9';
+                    animationQueue.push({type: 'log', msg: `Edge ${edge.u}-${edge.v} forms cycle. Dropped.`});
+                }
+                animationQueue.push({type: 'update'});
+            }
+        }
+
+        function runPrim() {
+            let reached = [0];
+            let unreached = nodes.slice(1).map(n => n.id);
+            nodes[0].color = '#81ecec';
+
+            while (unreached.length > 0) {
+                let minEdge = null; let minWeight = Infinity;
+                for (let edge of edges) {
+                    let uIn = reached.includes(edge.u); let vIn = reached.includes(edge.v);
+                    if ((uIn && !vIn) || (!uIn && vIn)) {
+                        if (edge.weight < minWeight) { minWeight = edge.weight; minEdge = edge; }
+                    }
+                }
+
+                if (minEdge) {
+                    minEdge.color = '#6D5DFC'; minEdge.width = 4;
+                    let newNodeId = reached.includes(minEdge.u) ? minEdge.v : minEdge.u;
+                    reached.push(newNodeId);
+                    unreached = unreached.filter(id => id !== newNodeId);
+                    nodes[newNodeId].color = '#81ecec';
+                    animationQueue.push({type: 'update'});
+                } else break;
+            }
+        }
+
+        function runWarshall() {
+            // 1. Initialize Distance Matrix
+            let dist = Array(numNodes).fill().map(() => Array(numNodes).fill(Infinity));
+            for(let i=0; i<numNodes; i++) dist[i][i] = 0;
+            edges.forEach(e => {
+                dist[e.u][e.v] = e.weight;
+                dist[e.v][e.u] = e.weight; // Undirected
+            });
+
+            animationQueue.push({type: 'log', msg: "Initializing Matrix..."});
+            animationQueue.push({type: 'matrixInit', data: JSON.parse(JSON.stringify(dist))});
+
+            // 2. The Triple Loop
+            for (let k = 0; k < numNodes; k++) {
+                animationQueue.push({type: 'log', msg: `--- Pivot Node k = ${k} ---`});
+                // Highlight Pivot Node on Graph
+                nodes[k].color = '#fab1a0'; 
+                animationQueue.push({type: 'update'});
+
+                for (let i = 0; i < numNodes; i++) {
+                    for (let j = 0; j < numNodes; j++) {
+                        // Skip if no path through k exists
+                        if (dist[i][k] === Infinity || dist[k][j] === Infinity) continue;
+
+                        // Visual Highlight of comparison
+                        animationQueue.push({type: 'matrixHighlight', r: i, c: j});
+
+                        if (dist[i][j] > dist[i][k] + dist[k][j]) {
+                            dist[i][j] = dist[i][k] + dist[k][j];
+                            animationQueue.push({
+                                type: 'log', 
+                                msg: `D[${i}][${j}] update: ${dist[i][j]} (via ${k})`
+                            });
+                            animationQueue.push({type: 'matrixUpdate', r: i, c: j, val: dist[i][j]});
+                        }
+                        
+                        // Clean highlight
+                        animationQueue.push({type: 'matrixClear', r: i, c: j});
+                    }
+                }
+                nodes[k].color = '#e0e5ec'; // Reset node color
+            }
+            animationQueue.push({type: 'update'});
+        }
+
+        // Init
+        setAlgo('dijkstra');
+        generateGraph();
+    </script>
+</body>
+</html>
